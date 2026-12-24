@@ -15,7 +15,7 @@ The tray icon changes with Ollama's state:
 
 Left- or right-click the icon to see the loaded models and unload any of them (runs `ollama stop <model>`). The menu also shows which T3 Code providers are running.
 
-The app checks `http://127.0.0.1:11434/api/ps` every 1.2 seconds and writes the current status to `%LOCALAPPDATA%\QwenTray\status.txt`.
+The app checks `http://127.0.0.1:11434/api/ps` every 1.2 seconds. It does not save anything to disk.
 
 ## Build
 

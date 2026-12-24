@@ -15,7 +15,6 @@ class Tray {
  static Icon[] icons=new Icon[4];
  static string[] labels={"Ollama offline","No model loaded","Loaded / idle","Processing (estimated)"};
  static Color[] colors={Color.Tomato,Color.FromArgb(42,47,58),Color.Gold,Color.SpringGreen};
- static string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"QwenTray","status.txt");
  static string last="";
  static Dictionary<int,double> cpu=new Dictionary<int,double>();
  static Dictionary<string,long> gpu=new Dictionary<string,long>();
@@ -88,8 +87,11 @@ class Tray {
  static string ProviderStatus(){
  IntPtr db=IntPtr.Zero,stmt=IntPtr.Zero;
  try{
- var path=System.Text.Encoding.UTF8.GetBytes(Path.Combine(userdata,"statev2.sqlite")+"\0");
- if(sqlite3_open_v2(path,out db,1,IntPtr.Zero)!=0)return "T3 status unavailable";
+ string dbfile=Path.Combine(userdata,"statev2.sqlite");
+ // Even a read-only open creates missing -wal/-shm files, and updates -shm unless readonly_shm is set.
+ if(!File.Exists(dbfile+"-wal")||!File.Exists(dbfile+"-shm"))return "T3 not running";
+ var path=System.Text.Encoding.UTF8.GetBytes(new Uri(dbfile).AbsoluteUri+"?readonly_shm=1\0");
+ if(sqlite3_open_v2(path,out db,0x41,IntPtr.Zero)!=0)return "T3 status unavailable";
  const string sql="SELECT DISTINCT COALESCE(provider_instance_id, provider), provider FROM orchestration_v2_projection_runs WHERE status='running' AND completed_at IS NULL ORDER BY 1";
  if(sqlite3_prepare16_v2(db,sql,-1,out stmt,IntPtr.Zero)!=0)return "T3 status unavailable";
  var names=new List<string>();
@@ -145,7 +147,6 @@ class Tray {
  if(last==text)return;
  tray.Icon=icons[state];tray.Text=text.Length>63?text.Substring(0,60)+"...":text;
  tray.ContextMenuStrip.Items[0].Text=text;
- try{Directory.CreateDirectory(Path.GetDirectoryName(file));File.WriteAllText(file,text);}catch{}
  last=text;
  }
  [STAThread] static void Main(){
@@ -161,7 +162,7 @@ class Tray {
  tray.MouseClick+=delegate(object sender,MouseEventArgs e){if(e.Button==MouseButtons.Left)menu.Show(Cursor.Position);};
  Poll();tray.Visible=true;
  var timer=new System.Windows.Forms.Timer();timer.Interval=1200;timer.Tick+=delegate{Poll();};timer.Start();
- try{Application.Run();}finally{tray.Visible=false;tray.Dispose();foreach(var i in icons)i.Dispose();try{File.Delete(file);}catch{}}
+ try{Application.Run();}finally{tray.Visible=false;tray.Dispose();foreach(var i in icons)i.Dispose();}
  }}
 }
 
